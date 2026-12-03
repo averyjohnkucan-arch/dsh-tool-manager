@@ -93,10 +93,22 @@ export async function apply(ctx,config){
  }
  function refreshAll(){for(const agent of ctx.agents.list())inspect(agent);}
 
- ctx.on('tools/change',()=>{if(changing||disposed)return;for(const value of records.values())value.dirty=true;});
+ ctx.on('tools/change', () => {
+  if (changing || disposed) return;
+  // Harness resolves step tools before it asks for system-prompt text.
+  // Apply each chat's restriction while the registry change is visible.
+  for (const [agent, current] of records) {
+   current.dirty = true;
+   inspect(agent);
+  }
+ });
  ctx.on('agent/request',async({agent},next)=>{const request=await next();record(agent).route={provider:request.provider,model:request.model};return request;});
  ctx.on('agent/created',({agent})=>{inspect(agent);});
- ctx.on('agent/disposed',({agent})=>{records.get(agent)?.mask?.();records.delete(agent);});
+ ctx.on('agent/disposed', ({agent}) => {
+  const current = records.get(agent);
+  records.delete(agent);
+  current?.mask?.();
+ });
  ctx.on('session/event',(session,event)=>{
   if(!['tool/result','tool/ptc-dispatch','compaction/end'].includes(event.type)||event.surfaceOp?.op==='replace')return;
   for(const [agent,value] of records)if(agent.session===session){value.dirty=true;inspect(agent);}

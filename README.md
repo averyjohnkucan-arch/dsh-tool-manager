@@ -26,7 +26,7 @@ Search ranking is local and deterministic. When several tools match, a bounded a
 For Harness `0.2.2-rc.5`, open **Plugins → Add plugin** and paste this release URL. Choose **Install**, then **Enable now**.
 
 ```text
-https://github.com/averyjohnkucan-arch/dsh-tool-manager/releases/download/v1.0.0-rc5.1/dsh-tool-manager-1.0.0-rc5.1.tgz
+https://github.com/averyjohnkucan-arch/dsh-tool-manager/releases/download/v1.0.0-rc5.2/dsh-tool-manager-1.0.0-rc5.2.tgz
 ```
 
 Open **Settings → Tool Manager** to choose which registered tools and skills should start loaded. In a new conversation, the built-in `dsh-doc` entry can appear even for “hi”. Harness lists its description so the model knows where to find its own documentation. The full instructions are read when the model calls `skill`. Browser actions are callable tools and appear in the model’s tool list. Other plugins’ model-invocable skills can be found through `tool_selection`.

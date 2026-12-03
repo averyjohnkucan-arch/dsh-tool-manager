@@ -1,6 +1,6 @@
 {
   "name": "dsh-tool-manager",
-  "version": "1.0.0-rc5.1",
+  "version": "1.0.0-rc5.2",
   "type": "module",
   "license": "MIT",
   "description": "Find registered tools and skills through Tool Selection in DeepSeek Harness.",

@@ -31,3 +31,60 @@ test('one compact Tool Selection call searches and loads while stock stays visib
  const prompt=await ctx.systemPrompt.assemble({scope:agent});assert.match(JSON.stringify(prompt),/1 additional tool is available through tool_selection/);
  await scope.dispose();await ctx.fiber.dispose();
 });
+
+test('newly registered tools use each open chat’s visibility before its next model request', async t => {
+ const directory = await mkdtemp(join(tmpdir(), 'late-tool-registration-'));
+ t.after(() => rm(directory, {recursive: true, force: true}));
+ const ctx = new Context();
+ t.after(() => ctx.fiber.dispose());
+ new SystemPrompt(ctx, {});
+ new ToolRuntime(ctx);
+ installNativeExecutor(ctx);
+ new SessionStore(ctx);
+ new Projection(ctx);
+ const agents = ['first', 'second'].map(id => {
+  const agent = {session: ctx.sessions.create(id, {meta: {cwd: directory}})};
+  agent.ctx = createScope(ctx, agent).ctx;
+  return agent;
+ });
+ ctx.provide('agents', {list: () => agents});
+ ctx.provide('webServer', {register: () => () => {}});
+ await apply(ctx, {dataDir: directory});
+
+ const register = name => ctx.tools.register(defineTool({
+  name, description: name, parameters: {},
+  output: {schema: {type: 'string'}, render: (_args, result) => [{type: 'text', text: result}]},
+  execute: () => name,
+ }));
+ const signal = AbortSignal.timeout(30000);
+ async function offered(agent) {
+  const modelSelection = {provider: 'test', model: 'fixture'};
+  const toolSet = await ctx.tools.resolve({agent, modelSelection, signal});
+  try {
+   const prompt = await ctx.systemPrompt.assemble({scope: agent, modelSelection, toolSet, signal});
+   return prompt.tools.map(tool => tool.name);
+  } finally {
+   toolSet.dispose();
+  }
+ }
+
+ for (const agent of agents) assert.deepEqual(await offered(agent), ['tool_selection']);
+ const remove = register('calendar_lookup');
+ register('browser_tabs');
+ for (const agent of agents) {
+  const names = await offered(agent);
+  assert(!names.includes('calendar_lookup'), 'a new plugin tool must wait for selection');
+  assert(names.includes('browser_tabs'), 'a new browser tool must be immediately available');
+ }
+ const [first, second] = agents;
+ const receipt = await executeOne(ctx, {agent: first, signal, callId: 'search',
+  name: 'tool_selection', arguments: {task: 'calendar lookup'}});
+ assert.equal(receipt.isError, false);
+ first.session.append('tool/result', {turn: 0, step: 1, message: {id: 'selection', role: 'tool',
+  toolCallId: 'search', content: receipt.content, source: {kind: 'tool', name: 'tool_selection'}},
+  meta: receipt.meta}, {surfaceOp: 'append'});
+ assert((await offered(first)).includes('calendar_lookup'));
+ assert(!(await offered(second)).includes('calendar_lookup'));
+ remove();
+ assert(!(await offered(first)).includes('calendar_lookup'));
+});
