@@ -28,6 +28,6 @@ test('one compact Tool Selection call searches and loads while stock stays visib
  assert.ok(ctx.tools.get('office_write',agent));assert.equal((await invoke('office_write',{})).isError,false);
  agent.session.append('compaction/end',{compactionId:'done',turn:0});
  assert.equal(ctx.tools.get('office_write',agent),undefined);assert.ok(ctx.tools.get('read',agent));
- const prompt=await ctx.systemPrompt.assemble({scope:agent});assert.match(JSON.stringify(prompt),/1 additional tools are available through tool_selection/);
+ const prompt=await ctx.systemPrompt.assemble({scope:agent});assert.match(JSON.stringify(prompt),/1 additional tool is available through tool_selection/);
  await scope.dispose();await ctx.fiber.dispose();
 });

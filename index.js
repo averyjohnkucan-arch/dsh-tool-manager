@@ -8,6 +8,7 @@ import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {Settings} from './lib/settings.js';
 import {provenance,rows} from './lib/catalog.js';
+import {manageSkillVisibility,skillRows} from './lib/skills.js';
 import {search} from './lib/search.js';
 import {chooseTools} from './lib/selector.js';
 import {KEY,CONTROL,empty,fold,select,valid} from './lib/state.js';
@@ -34,9 +35,32 @@ export async function apply(ctx,config){
  const state=agent=>ctx.sessionProjections.stateOf(agent.session,KEY)||empty();
  ctx.effect(()=>ctx.sessionProjections.register({key:KEY,stateVersion:1,stateSchema:z.custom(valid),init:empty,apply:fold}));
 
+ let skillCatalog;
+ ctx.inject(['skills'], skillContext => {
+  const catalog = manageSkillVisibility(skillContext.skills, agent => {
+   const visible = new Set(state(agent).selected);
+   for (const [name, mode] of Object.entries(settings.value.tools)) {
+    if (mode === 'loaded' && name.startsWith('skill:')) visible.add(name);
+   }
+   return visible;
+  }, (agent, names) => { record(agent).skillNames = names; });
+  skillCatalog = catalog;
+  return () => {
+   catalog.dispose();
+   if (skillCatalog === catalog) skillCatalog = undefined;
+  };
+ });
+
+ async function registeredSkills(agent, signal) {
+  if (!skillCatalog || (agent && !ctx.tools.get('skill', agent))) return [];
+  const cwd = agent && (ctx.get('workingDirectory')?.get(agent.session) ?? agent.session.header.cwd);
+  const skills = await skillCatalog.list({scope: agent, cwd, signal});
+  return skillRows(skills, settings.value);
+ }
+
  function record(agent){
   let value=records.get(agent);
-  if(!value){value={catalog:[],filterable:new Set(),mask:null,dirty:true,selectionKey:'',revision:-1};records.set(agent,value);}
+  if(!value){value={catalog:[],skillNames:[],filterable:new Set(),mask:null,dirty:true,selectionKey:'',revision:-1};records.set(agent,value);}
   return value;
  }
  function probe(agent,names,result){
@@ -71,7 +95,7 @@ export async function apply(ctx,config){
 
  ctx.on('tools/change',()=>{if(changing||disposed)return;for(const value of records.values())value.dirty=true;});
  ctx.on('agent/request',async({agent},next)=>{const request=await next();record(agent).route={provider:request.provider,model:request.model};return request;});
- ctx.on('agent/created',({agent})=>inspect(agent));
+ ctx.on('agent/created',({agent})=>{inspect(agent);});
  ctx.on('agent/disposed',({agent})=>{records.get(agent)?.mask?.();records.delete(agent);});
  ctx.on('session/event',(session,event)=>{
   if(!['tool/result','tool/ptc-dispatch','compaction/end'].includes(event.type)||event.surfaceOp?.op==='replace')return;
@@ -85,7 +109,11 @@ export async function apply(ctx,config){
   const catalog=inspect(agent);
   const selected=new Set(state(agent).selected);
   const count=catalog.filter(tool=>tool.mode==='hidden'&&!selected.has(tool.name)).length;
-  return count?`${count} additional tools are available through tool_selection. If the visible tools do not fit the task, call tool_selection with a short task description and two to five relevant keywords. That one call searches, selects up to eight tools with reasoning off when supported, and loads their schemas for the next step.`:'';
+  const skills=skillCatalog && ctx.tools.get('skill',agent)
+   ? record(agent).skillNames.filter(key=>settings.value.tools[key]!=='loaded'&&!selected.has(key)).length : 0;
+  if(!count&&!skills)return '';
+  const capabilities=[count && `${count} additional tool${count===1?'':'s'}`, skills && `${skills} registered skill${skills===1?'':'s'}`].filter(Boolean).join(' and ');
+  return `${capabilities} ${count+skills===1?'is':'are'} available through tool_selection. Call it with a short task description and relevant keywords when the visible capabilities do not fit.`;
  }}));
 
  const output={
@@ -93,18 +121,19 @@ export async function apply(ctx,config){
   render:(_args,value)=>[{type:'text',text:value.receipt}],
   presentationMeta:(_args,value)=>({toolManager:{owner:KEY,state:value.state,audit:value.audit}}),
  };
- const publicTool=tool=>({name:tool.name,description:tool.description,owner:tool.owner});
+ const publicTool=tool=>({name:tool.name,description:tool.description,owner:tool.owner,...(tool.kind?{kind:tool.kind}:{})});
  ctx.effect(()=>ctx.tools.register(defineTool({
   name:'tool_selection',
-  description:'Find and load additional tools in one call. Describe the capability you need and optionally provide two to five relevant keywords. Tool Selection locally searches hidden tools, shortlists up to eight matches, asks a constrained auxiliary selector to choose the smallest sufficient set with reasoning Off/None when the model supports it, and loads the selected schemas for the next model step. When Off/None is unavailable it uses the model-default fallback behavior. The result is only a compact receipt naming the selected tools; shortlist metadata and selection details stay out of conversational context.',
+  description:'Find and load additional tools and registered skills. Describe the capability you need and optionally provide two to five relevant keywords. One search shortlists up to eight matches and loads the selected capabilities for the next step. Use the skill tool to read a selected skill.',
   parameters:{
-   task:{type:'string',description:'Short description of the capability needed. Example: "edit formulas in a spreadsheet".',required:true},
-   keywords:{type:'array',items:{type:'string'},description:'Two to five focused search terms. Example: ["spreadsheet", "formulas", "cells"].',default:[]},
+   task:{type:'string',description:'Short description of the capability needed.',required:true},
+   keywords:{type:'array',items:{type:'string'},description:'Two to five search terms describing the task or file type.',default:[]},
   },
   output,
   execute:async(args,exec)=>{
    if(!exec.agent)throw Error('A live agent is required.');
-   const catalog=inspect(exec.agent);
+   const skills=await registeredSkills(exec.agent,exec.signal);
+   const catalog=[...inspect(exec.agent),...skills];
    const current=state(exec.agent);
    const task=String(args.task||'').trim(),keywords=args.keywords||[];
    if(!task||task.length>1000||!Array.isArray(keywords)||keywords.length>5||keywords.some(keyword=>typeof keyword!=='string'||!keyword.trim()||keyword.length>80))throw Error('Provide a short task and at most five focused keywords.');
@@ -115,7 +144,10 @@ export async function apply(ctx,config){
    const route=exec.agent.session.requestHeader()?.config||record(exec.agent).route;
    const choice=await chooseTools(exec.agent.ctx.get('llm'),route,{query,candidates:matches.map(publicTool),maxSelect:8,signal:exec.signal});
    const next=choice.names.length?select(current,choice.names):current;
-   const receipt=choice.names.length?`Model selected ${choice.names.join(', ')}.`:'Model selected no additional tools.';
+   const selectedSkills = skills.filter(skill=>choice.names.includes(skill.name));
+   const calls = selectedSkills.map(skill=>`skill(name=${JSON.stringify(skill.label)})`);
+   let receipt=choice.names.length?`Model selected ${choice.names.join(', ')}.`:'Model selected no additional tools.';
+   if(calls.length)receipt+=` Load the selected instructions with ${calls.join(', ')}.`;
    return{state:next,receipt,audit:{query,shortlist:matches.map(publicTool),selector:{mode:choice.mode,...(choice.reasoningEffort?{reasoningEffort:choice.reasoningEffort}:{}),...(choice.usage?{usage:choice.usage}:{})},selected:choice.names}};
   },
  })));
@@ -154,9 +186,12 @@ export async function apply(ctx,config){
     refreshAll();
    }else if(request.action!=='list')throw Error('Unknown action.');
    const tools=new Map();
-   for(const agent of ctx.agents.list())for(const tool of inspect(agent))tools.set(tool.name,tool);
+   for(const agent of ctx.agents.list()){
+    for(const tool of [...inspect(agent),...await registeredSkills(agent)])tools.set(tool.name,tool);
+   }
    const globalSchemas=ctx.tools.schemas();
    for(const tool of rows(globalSchemas,settings.value,owners,new Set(globalSchemas.map(schema=>schema.name))))if(!tools.has(tool.name))tools.set(tool.name,tool);
+   for(const skill of await registeredSkills())if(!tools.has(skill.name))tools.set(skill.name,skill);
    res.end(JSON.stringify({settings:settings.value,tools:[...tools.values()].sort((a,b)=>a.owner.localeCompare(b.owner)||a.name.localeCompare(b.name))}));
   }catch(error){res.writeHead(400);res.end(JSON.stringify({error:error.message}));}
  }}));

@@ -1,18 +1,17 @@
 # DSH Tool Manager
 
-Tool Manager does one thing. It controls whether each registered tool is **Loaded** in the model context or **Hidden** behind tool search.
+Tool Manager controls whether registered plugin tools and skills are **Loaded** in the model context or **Hidden** behind Tool Selection.
 
-- Every tool registered with DSH appears in **Settings → Tool Manager**.
+- Registered tools and model-invocable plugin skills appear in **Settings → Tool Manager**.
 - Tools shipped by DSH stay loaded automatically.
-- New third-party tools default to hidden.
+- New third-party tools and skills default to hidden. The model can search for both by task or keyword. A selected skill appears in that conversation's native skill catalog and can be read with `skill`. Explicit user slash commands retain their original invocation policy.
 - `tool_selection` is the only Tool Manager schema and always stays loaded.
 - One search call locally shortlists up to eight tools, runs a constrained auxiliary selector with reasoning off when supported, and loads its choices into the conversation.
-- Hidden tools can also be loaded by exact name and unloaded again.
-- There are no baselines, disabled mode, folders, embeddings, automatic suggestions, skill injection, lifetime policies, or tool metadata editors.
+- Global Loaded settings apply to every conversation. Search selections belong to the current conversation and clear on successful compaction.
 
 The model receives one short prompt line such as:
 
-> 24 additional tools are available through tool_selection.
+> 24 additional tools and 3 registered skills are available through tool_selection.
 
 It can then use:
 

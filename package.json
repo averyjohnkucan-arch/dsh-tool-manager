@@ -1,6 +1,6 @@
 {
   "name": "dsh-tool-manager",
-  "version": "1.0.0-rc4.3",
+  "version": "1.0.0-rc4.4",
   "type": "module",
   "license": "MIT",
   "description": "Choose which DSH tools stay loaded and which remain hidden behind tool search.",
@@ -31,6 +31,8 @@
     "zod": "4.6.6"
   },
   "devDependencies": {
+    "@deepseek-ai/dsh-skill": "0.2.2-rc.4",
+    "@deepseek-ai/dsh-tool-skill": "0.2.2-rc.4",
     "@deepseek-ai/cordis": "~4.1.0",
     "@deepseek-ai/schemastery": "~3.19.0",
     "@deepseek-ai/dsh-tools": "0.2.2-rc.4",
