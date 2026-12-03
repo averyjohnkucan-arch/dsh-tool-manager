@@ -1,8 +1,7 @@
 # Compatibility
 
-- DeepSeek Harness: `0.2.2-rc.4`
-- Node.js: the version required by that DSH release
-- Uses public DSH tool registry, restriction, system prompt, session projection, web server, agent, and settings-slot APIs
-- Does not modify DSH core files
+Tool Manager `1.0.0-rc5.1` targets DeepSeek Harness `0.2.2-rc.5`. The restore checks use Linux and Node.js 24.22.3. The [RC4 release](https://github.com/averyjohnkucan-arch/dsh-tool-manager/releases/tag/v1.0.0-rc4.4) targets Harness `0.2.2-rc.4`.
 
-Official DSH tools are identified from installed `@deepseek-ai/*` package sources, with a small fallback list for host-created tools. Browser and Harness tool prefixes are always treated as stock.
+The plugin uses the Harness tool registry, tool restrictions, system prompt, session projection, Web server, agent, and settings APIs. It filters the skill registry’s scoped `snapshot` and `get` results for model-invocable third-party skills. Disabling the plugin restores those methods. Built-in and personal skills keep their native visibility.
+
+The plugin recognizes official tools from their installed `@deepseek-ai/*` packages and a fallback list for tools created by the host. Browser and Harness tools stay loaded. Third-party selections are scoped to the conversation and clear on successful compaction.
