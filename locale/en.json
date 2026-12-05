@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Skill Manager",
+    "description": "Open Settings → Skill Manager to see registered skills. Skills start in the model catalog. Choose Hidden until searched to find a skill with skill_search and load it with the native skill tool."
+  }
+}

@@ -1,43 +1,157 @@
-window.__ModuleLoader__.load({id:'dsh-tool-manager',factory:require=>{
- const React=require('react'),{createElement:h,useState,useEffect}=React;
- const css=`
-.dtm{color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;width:100%;min-width:0;box-sizing:border-box}.dtm *{box-sizing:border-box}
-.dtm h2{font-size:18px;margin:0 0 8px}.dtm p{margin:6px 0 12px;line-height:1.45;color:var(--dsw-alias-label-secondary)}
-.dtm button,.dtm input,.dtm select{font:inherit;color:inherit;background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l1);border-radius:6px;padding:7px 9px;min-width:0}.dtm button{cursor:pointer}.dtm button:disabled,.dtm select:disabled{opacity:.55;cursor:default}
-.dtm :is(input,select,button):focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}.dtm-toolbar{position:sticky;top:0;z-index:2;background:var(--dsw-alias-bg-base,#292929);display:flex;gap:8px;align-items:center;padding:8px 0 10px;border-bottom:1px solid var(--dsw-alias-border-l1)}
-.dtm-search{flex:1 1 220px}.dtm-save{margin-left:auto}.dtm-counts{font-size:12px;color:var(--dsw-alias-label-secondary);margin:10px 0}.dtm-tool{display:grid;grid-template-columns:minmax(0,1fr) 132px;gap:8px 16px;padding:11px 0;border-bottom:1px solid var(--dsw-alias-border-l1);align-items:center}
-.dtm-name{font-weight:600;overflow-wrap:anywhere}.dtm-description{grid-column:1;margin:3px 0 0!important;font-size:13px;overflow-wrap:anywhere}.dtm-owner{grid-column:1;font-size:12px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}.dtm-tool select{grid-column:2;grid-row:1/4;width:132px}.dtm-badge{font-size:11px;margin-left:7px;padding:2px 5px;border-radius:4px;background:var(--dsw-alias-bg-l1,rgba(127,127,127,.12));color:var(--dsw-alias-label-secondary)}
-.dtm-error{color:var(--dsw-alias-state-error-primary)!important}.dtm-empty{padding:24px 0}.dtm-status{font-size:13px}@media(max-width:540px){.dtm-toolbar{flex-wrap:wrap}.dtm-save{margin-left:0}.dtm-tool{grid-template-columns:1fr}.dtm-tool select{grid-column:1;grid-row:auto;width:100%}}
+window.__ModuleLoader__.load({
+  id: 'dsh-tool-manager',
+  factory(require) {
+    const React = require('react');
+    const {createElement: h, useEffect, useRef, useState, useSyncExternalStore} = React;
+    const namespace = 'skill-manager';
+    const dictionaries = {
+      en: {
+        title: 'Skill Manager',
+        intro: 'Skills start in the model’s catalog. Choose “Hidden until searched” to let the model discover one with skill_search. Each choice applies to that skill name across this profile.',
+        filter: 'Filter registered skills', refresh: 'Refresh', loading: 'Loading skills…',
+        inCatalog: 'In catalog', hidden: 'Hidden until searched', manual: 'Manual only', unavailable: 'Model access disabled',
+        availability: 'Catalog visibility for {name}', count: '{shown} of {total} skills',
+        empty: 'Harness has no registered skills in these workspaces.', noMatches: 'No skills match this filter.', clear: 'Clear filter',
+        saving: 'Saving…', saved: 'Saved. {name} · {mode}', saveError: 'Could not confirm the change. Refresh to see the saved setting.',
+        loadError: 'Could not load skills. Try refreshing.', partial: 'Some providers are unavailable. Refresh to check them again.',
+        project: 'Project', personal: 'User', bundled: 'Bundled', runtime: 'Plugin', custom: 'Custom',
+        manualHelp: 'Invoke this skill with /{name}.', lockedHelp: 'The provider controls invocation for this skill.',
+      },
+      zh: {
+        title: '技能管理器',
+        intro: '默认情况下，技能显示在模型目录中。选择“搜索前隐藏”后，模型可用 skill_search 查找技能。每个设置适用于此配置中所有同名技能。',
+        filter: '筛选已注册的技能', refresh: '刷新', loading: '正在加载技能…',
+        inCatalog: '显示在目录中', hidden: '搜索前隐藏', manual: '仅限手动调用', unavailable: '模型无法调用',
+        availability: '{name} 的目录可见性', count: '显示 {shown} 项，共 {total} 项',
+        empty: '这些工作区中没有已注册的技能。', noMatches: '没有匹配的技能。', clear: '清除筛选',
+        saving: '正在保存…', saved: '已保存。{name} · {mode}', saveError: '未能确认更改。请刷新以查看已保存的设置。',
+        loadError: '未能加载技能。请尝试刷新。', partial: '部分提供程序暂时不可用，请刷新后重试。',
+        project: '项目', personal: '用户', bundled: '内置', runtime: '插件', custom: '自定义',
+        manualHelp: '用 /{name} 调用此技能。', lockedHelp: '此技能的调用方式由提供程序控制。',
+      },
+    };
+    const css = `
+.dsm {width:100%; min-width:0; color:var(--dsw-alias-label-primary); font:inherit; font-size:14px}
+.dsm * {box-sizing:border-box}
+.dsm h2 {font-size:18px; line-height:1.3; margin:0 0 6px}
+.dsm p {margin:0; line-height:1.45}
+.dsm-intro,.dsm-source,.dsm-count,.dsm-status {color:var(--dsw-alias-label-secondary)}
+.dsm-toolbar {display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:16px 0 8px}
+.dsm button,.dsm input,.dsm select {font:inherit; color:inherit; background:var(--dsw-alias-bg-base); border:1px solid var(--dsw-alias-border-l1); border-radius:6px; padding:6px 9px; min-height:32px}
+.dsm input {min-width:8rem; flex:1}
+.dsm select {max-width:100%}
+.dsm button {cursor:pointer}
+.dsm :disabled {opacity:.65; cursor:default}
+.dsm :is(button,input,select):focus-visible {outline:2px solid var(--dsw-alias-state-business-primary); outline-offset:2px}
+.dsm-count,.dsm-source,.dsm-status {font-size:12px}
+.dsm-row {display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:6px 16px; padding:12px 0; border-bottom:1px solid var(--dsw-alias-border-l1)}
+.dsm-name {font-weight:600; overflow-wrap:anywhere}
+.dsm-definition {margin-top:5px}
+.dsm-description,.dsm-source {overflow-wrap:anywhere}
+.dsm-source {margin-top:2px!important}
+.dsm-status:not(:empty),.dsm-error,.dsm-empty {margin:8px 0!important}
+.dsm-error {color:var(--dsw-alias-state-error-primary)}
+.dsm-manual {color:var(--dsw-alias-label-secondary); padding:6px 0}
+@media(max-width:600px) {.dsm-row {grid-template-columns:1fr}.dsm-row select {width:fit-content}.dsm-manual {padding:0}}
 `;
- async function api(action,settings){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);let connection=window.__DSH_TOOL_MANAGER__;
-  async function reconnect(){const response=await fetch('/plugins/dsh-tool-manager/connection',{credentials:'same-origin',signal:controller.signal});if(!response.ok)throw Error('Tool Manager could not reconnect to DSH.');connection=await response.json();window.__DSH_TOOL_MANAGER__=connection;}
-  const request=()=>fetch(connection.path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Authorization:'Bearer '+connection.token},body:JSON.stringify({action,settings}),signal:controller.signal});
-  try{if(!connection)await reconnect();let response=await request();if(response.status===401){await reconnect();response=await request();}if(!response.ok)throw Error(`Tool Manager request failed (HTTP ${response.status}).`);const data=await response.json();if(data.error)throw Error(data.error);return data;}catch(error){if(controller.signal.aborted)throw Error('Tool catalog request timed out.');throw error;}finally{clearTimeout(timer);}
- }
- function Page(){
-  const[data,setData]=useState(null),[draft,setDraft]=useState(null),[query,setQuery]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
-  async function load(action='list'){setError('');try{const value=await api(action);setData(value);setDraft(value.settings);setError('');}catch(problem){setError(problem.message);}}
-  useEffect(()=>{let live=true;api('list').then(value=>{if(live){setData(value);setDraft(value.settings);}}).catch(problem=>live&&setError(problem.message));return()=>{live=false;};},[]);
-  if(!data||!draft)return h('section',{className:'dtm'},h('style',null,css),h('h2',null,'Tool Manager'),error?h(React.Fragment,null,h('p',{className:'dtm-error'},error),h('button',{onClick:()=>load()},'Retry')):h('p',null,'Loading tools…'));
-  const text=query.trim().toLowerCase();
-  const tools=data.tools.filter(tool=>!text||`${tool.name} ${tool.description} ${tool.owner}`.toLowerCase().includes(text));
-  const effective=tool=>tool.filterable?(draft.tools[tool.name]||'hidden'):'loaded';
-  const counts=data.tools.reduce((result,tool)=>{result[effective(tool)]++;return result;},{loaded:0,hidden:0});
-  const change=(name,mode)=>setDraft(current=>({...current,tools:{...current.tools,[name]:mode}}));
-  const save=async()=>{setBusy(true);setNotice('');try{const value=await api('save',draft);setData(value);setDraft(value.settings);setNotice('Saved. New model steps now use this tool list.');setError('');}catch(problem){setError(problem.message);}finally{setBusy(false);}};
-  return h('section',{className:'dtm'},h('style',null,css),h('h2',null,'Tool Manager'),
-   h('p',null,'DSH tools stay loaded. Plugin tools and skills default to Hidden and can be loaded through Tool Selection.'),
-   error&&h('p',{className:'dtm-error',role:'alert'},error),notice&&h('p',{className:'dtm-status',role:'status'},notice),
-   h('div',{className:'dtm-toolbar'},h('input',{className:'dtm-search','aria-label':'Search tools',placeholder:'Find a tool…',value:query,onChange:event=>setQuery(event.target.value)}),h('button',{disabled:busy,onClick:()=>load('refresh')},'Refresh'),h('button',{className:'dtm-save',disabled:busy,onClick:save},busy?'Saving…':'Save')),
-   h('div',{className:'dtm-counts'},`${counts.loaded} loaded · ${counts.hidden} hidden · ${data.tools.length} total`),
-   !tools.length&&h('p',{className:'dtm-empty'},'No tools match.'),
-   ...tools.map(tool=>h('div',{className:'dtm-tool',key:tool.name},
-    h('div',{className:'dtm-name'},tool.label||tool.name,tool.kind==='skill'&&h('span',{className:'dtm-badge'},'Skill'),!tool.filterable&&h('span',{className:'dtm-badge'},tool.stock?'DSH':'Required')),
-    h('p',{className:'dtm-description'},tool.description),h('div',{className:'dtm-owner'},tool.owner),
-    h('select',{'aria-label':'Availability for '+tool.name,disabled:!tool.filterable,value:effective(tool),onChange:event=>change(tool.name,event.target.value)},h('option',{value:'loaded'},'Loaded'),h('option',{value:'hidden'},'Hidden'))
-   ))
-  );
- }
- return{inject:['slots'],apply(ctx){ctx.slots.inject('settings.section',()=>ctx.slots.register({name:'settings.section',id:'tool-manager',order:65,label:()=> 'Tool Manager'},Page));}};
-}});
+    function sourceText(definition, t) {
+      const {source, provider, path} = definition;
+      const group = source.startsWith('project-') ? 'project' : source.startsWith('user-') ? 'personal' : source;
+      const label = ['project', 'personal', 'bundled', 'runtime', 'custom'].includes(group) ? t(group) : group;
+      return [label, provider !== 'runtime' && provider !== 'filesystem' ? provider : '', path].filter(Boolean).join(' · ');
+    }
+
+    const endpoint = 'api/skillManager/settings';
+    async function request(signal, change) {
+      const options = {credentials: 'same-origin', signal};
+      if (change) {
+        Object.assign(options, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(change)});
+      }
+      const response = await fetch(endpoint, options);
+      if (!response.ok) throw Error(String(response.status));
+      return response.json();
+    }
+
+    function Page({locale, t}) {
+      useSyncExternalStore(listener => locale.subscribe(listener), () => locale.getSnapshot());
+      const [data, setData] = useState(null);
+      const [query, setQuery] = useState('');
+      const [busy, setBusy] = useState(false);
+      const [problem, setProblem] = useState('');
+      const [saved, setSaved] = useState(null);
+      const pending = useRef(null);
+
+      async function update(change) {
+        if (pending.current) return;
+        const controller = new AbortController();
+        pending.current = controller;
+        setBusy(change ? 'saving' : 'loading');
+        setProblem('');
+        setSaved(null);
+        try {
+          const value = await request(AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]), change);
+          if (controller.signal.aborted) return;
+          setData(value);
+          if (change) setSaved(change);
+        } catch {
+          if (!controller.signal.aborted) setProblem(change ? 'saveError' : 'loadError');
+        } finally {
+          if (pending.current === controller) {
+            pending.current = null;
+            setBusy(false);
+          }
+        }
+      }
+      useEffect(() => {
+        update();
+        return () => { pending.current?.abort(); pending.current = null; };
+      }, []);
+
+      const filter = query.trim().toLowerCase();
+      const rows = data?.skills.filter(skill => [skill.name, ...skill.definitions.flatMap(def =>
+        [def.description, sourceText(def, t)])].join(' ').toLowerCase().includes(filter)) ?? [];
+      const status = busy ? t(busy)
+        : saved ? t('saved', {name: saved.name, mode: t(saved.hidden ? 'hidden' : 'inCatalog')}) : '';
+      function row(skill) {
+        const canChange = skill.definitions.some(def => def.modelInvocable);
+        const userInvocable = skill.definitions.some(def => def.userInvocable);
+        return h('div', {className: 'dsm-row', key: skill.name},
+          h('div', null, h('div', {className: 'dsm-name'}, skill.name),
+            ...skill.definitions.map((def, index) => h('div', {className: 'dsm-definition', key: index},
+              h('p', {className: 'dsm-description'}, def.description),
+              h('p', {className: 'dsm-source'}, sourceText(def, t),
+                canChange && !def.modelInvocable ? ' · ' + t(def.userInvocable ? 'manual' : 'unavailable') : '')))),
+          canChange
+            ? h('select', {'aria-label': t('availability', {name: skill.name}), disabled: Boolean(busy),
+              value: skill.hidden ? 'hidden' : 'inCatalog',
+              onChange: event => update({name: skill.name, hidden: event.target.value === 'hidden'})},
+                h('option', {value: 'inCatalog'}, t('inCatalog')), h('option', {value: 'hidden'}, t('hidden')))
+            : h('span', {className: 'dsm-manual', title: t(userInvocable ? 'manualHelp' : 'lockedHelp', {name: skill.name})},
+                userInvocable ? t('manual') + ' · /' + skill.name : t('unavailable')));
+      }
+      return h('section', {className: 'dsm'}, h('style', null, css),
+        h('h2', null, t('title')), h('p', {className: 'dsm-intro'}, t('intro')),
+        h('div', {className: 'dsm-toolbar'},
+          h('input', {type: 'search', 'aria-label': t('filter'), placeholder: t('filter'), value: query,
+            onChange: event => setQuery(event.target.value)}),
+          h('button', {type: 'button', disabled: Boolean(busy), onClick: () => update()}, t('refresh'))),
+        h('p', {className: 'dsm-status', role: 'status'}, status),
+        problem && h('p', {className: 'dsm-error', role: 'alert'}, t(problem)),
+        data && !data.complete && h('p', {className: 'dsm-status'}, t('partial')),
+        data && h('p', {className: 'dsm-count', 'aria-live': 'polite', 'aria-atomic': true}, t('count', {shown: rows.length, total: data.skills.length})),
+        data && !rows.length && h('div', {className: 'dsm-empty'}, h('p', null, t(data.skills.length ? 'noMatches' : 'empty')),
+          query && h('button', {type: 'button', onClick: () => setQuery('')}, t('clear'))),
+        ...rows.map(row));
+    }
+    return {
+      inject: ['slots', 'locale'],
+      apply(ctx) {
+        ctx.effect(() => ctx.locale.register(namespace, dictionaries));
+        const t = ctx.locale.bind(namespace);
+        ctx.slots.inject('settings.section', () => ctx.slots.register({
+          name: 'settings.section', id: 'skill-manager', order: 65, label: () => t('title'),
+        }, () => h(Page, {locale: ctx.locale, t})));
+      },
+    };
+  },
+});

@@ -1,7 +1,7 @@
 # Compatibility
 
-Tool Manager `1.0.0-rc5.2` targets DeepSeek Harness `0.2.2-rc.5`. The restore checks use Linux and Node.js 24.22.3. The [RC4 release](https://github.com/averyjohnkucan-arch/dsh-tool-manager/releases/tag/v1.0.0-rc4.4) targets Harness `0.2.2-rc.4`.
+Skill Manager 2.0.0 targets DeepSeek Harness Web 0.2.2-rc.4 and 0.2.2-rc.5. The suite exercises both plugin startup orders with the real Harness skill registry, filesystem provider, native tool executor, session projection, and skill-catalog producer.
 
-The plugin uses the Harness tool registry, tool restrictions, system prompt, session projection, Web server, agent, and settings APIs. It filters the skill registry’s scoped `snapshot` and `get` results for model-invocable third-party skills. Disabling the plugin restores those methods. Built-in and personal skills keep their native visibility.
+Both supported versions build their chat skill catalog from a scoped registry snapshot during `agent/pre-step`. They do not provide a public catalog filter. The adapter filters that snapshot within the asynchronous pre-step call, preserves the native catalog history and update messages, and restores the registry method when the plugin unloads. A later Harness version needs a compatibility check at this boundary.
 
-The plugin recognizes official tools from their installed `@deepseek-ai/*` packages and a fallback list for tools created by the host. Browser and Harness tools stay loaded. When another plugin registers tools, Tool Manager applies the settings of each open chat before Harness assembles its next request. Third-party selections are scoped to the conversation and clear on successful compaction.
+Settings uses the Harness authenticated owner API. Choices are saved per profile in `$DSH_HOME/dsh-skill-manager/<profile>/skills.json`. If the bundle is configured with a custom `dataDir`, it reads and writes its own preferences in that directory. On first use it imports explicit hidden skill names from the legacy settings file. Search discoveries are derived from successful tool-result events in the conversation. Search uses local ranking and makes no auxiliary model request.

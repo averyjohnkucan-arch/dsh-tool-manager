@@ -1,40 +1,30 @@
-# DSH Tool Manager
+# Skill Manager for DeepSeek Harness
 
-Tool Manager controls whether registered plugin tools and skills are **Loaded** in the model context or **Hidden** behind Tool Selection.
+Open **Settings → Skill Manager** to see the skills Harness has registered. Each model-invocable skill starts **In catalog**. The model sees its name and description and can read its instructions with the native `skill` tool. Skills discovered later follow the same default.
 
-- Registered tools and model-invocable plugin skills appear in **Settings → Tool Manager**.
-- Tools shipped by DSH stay loaded automatically.
-- New third-party tools and skills default to hidden. The model can search for both by task or keyword. A selected skill appears in that conversation's native skill catalog and can be read with `skill`. Explicit user slash commands retain their original invocation policy.
-- `tool_selection` is the only Tool Manager schema and always stays loaded.
-- One search call locally shortlists up to eight tools, runs a constrained auxiliary selector with reasoning off when supported, and loads its choices into the conversation.
-- Global Loaded settings apply to every conversation. Search selections belong to the current conversation and clear on successful compaction.
+Choose **Hidden until searched** on any row to save the choice immediately. The model can find that skill by calling `skill_search` with a name or a few words about the task. Search ranks the hidden skills available in that workspace locally. It returns up to eight summaries. The matches appear in that conversation’s native skill catalog on the next model step. A fresh conversation starts with the saved visibility choices again. Model instructions are read only when the skill is opened or explicitly invoked.
 
-The model receives one short prompt line such as:
+For example, hide a project skill named `ledger-guide` and start a chat. Its description stays out of the initial catalog. A model looking for bookkeeping guidance can call `skill_search(query="reconcile account balances")`, then `skill(name="ledger-guide")`.
 
-> 24 additional tools and 3 registered skills are available through tool_selection.
+## Install
 
-It can then use:
+This bundle supports DeepSeek Harness Web **0.2.2-rc.4** and **0.2.2-rc.5**. Open **Plugins → Add plugin** and paste this release URL. Choose **Install**, then **Enable now**. You can also enter the absolute path to a downloaded archive or a local checkout.
 
 ```text
-tool_selection(task="edit formulas in a spreadsheet", keywords=["spreadsheet", "formulas", "cells"])
+https://github.com/averyjohnkucan-arch/dsh-tool-manager/releases/download/v2.0.0/dsh-tool-manager-2.0.0.tgz
 ```
 
-Search ranking is local and deterministic. When several tools match, a bounded auxiliary request to the current model selects the smallest useful set. It requests reasoning Off/None when the model advertises it, otherwise it uses that model's default. The selector can only return exact shortlisted names and never receives executable task tools. The conversation receives only a bare receipt such as `Model selected office_write_range.`; shortlist and selector details remain audit metadata.
+If Tool Manager 1.x is already installed, open its entry in **Plugins** and choose **Uninstall** before adding this release. Restart Harness after replacing the package and refresh the browser. Then open **Settings → Skill Manager**.
 
-## Install in DeepSeek Harness Web
+The package keeps the original `dsh-tool-manager` identifier so Harness recognizes the upgrade. Explicitly hidden skill names from Tool Manager carry over. The old preference file is preserved for rollback. The original [RC4 release](https://github.com/averyjohnkucan-arch/dsh-tool-manager/releases/tag/v1.0.0-rc4.4) and [RC5 release](https://github.com/averyjohnkucan-arch/dsh-tool-manager/releases/tag/v1.0.0-rc5.2) remain available.
 
-For Harness `0.2.2-rc.5`, open **Plugins → Add plugin** and paste this release URL. Choose **Install**, then **Enable now**.
+## What appears where
 
-```text
-https://github.com/averyjohnkucan-arch/dsh-tool-manager/releases/download/v1.0.0-rc5.2/dsh-tool-manager-1.0.0-rc5.2.tgz
-```
-
-Open **Settings → Tool Manager** to choose which registered tools and skills should start loaded. In a new conversation, the built-in `dsh-doc` entry can appear even for “hi”. Harness lists its description so the model knows where to find its own documentation. The full instructions are read when the model calls `skill`. Browser actions are callable tools and appear in the model’s tool list. Other plugins’ model-invocable skills can be found through `tool_selection`.
-
-The plugin uses the model configured in Harness for searches with multiple matches. Installation downloads the plugin and its JavaScript dependencies. There are no additional model weights or API keys to set up.
-
-The original [RC4.4 package and checksum](https://github.com/averyjohnkucan-arch/dsh-tool-manager/releases/tag/v1.0.0-rc4.4) are available for Harness `0.2.2-rc.4`.
+- The tool list comes directly from Harness. Built-in and plugin tools that the agent’s preset exposes, including browser tools, retain their normal availability. Skill Manager adds one tool, `skill_search`.
+- Settings brings together the global registry, registered workspace directories, and live agent registries. This includes bundled skills such as `dsh-doc`, user and project skills in `.agents/skills` or `.dsh/skills`, custom providers, and plugin-contributed skills. A project’s registered definitions appear together under the same name when several workspaces supply it.
+- The setting applies by skill name across the profile. A model search uses the requesting agent’s registry, working directory, invocation policy, and normal precedence for duplicate names. A skill that only a person can invoke is marked **Manual only** in Settings and keeps its normal slash command.
+- Visibility controls discovery. Exact-name reads and user slash gestures retain native Harness behavior. Search adds matches only to the requesting conversation in that workspace. Successful compaction clears its search discoveries. Hiding a skill changes the next catalog and cannot retract information a chat has already received.
 
 ## Development
 
-Use Node.js 24.22.3 and pnpm. Run `pnpm install --frozen-lockfile`, `npm test`, and `npm run check` from the repository root. Create the installable archive with `npm pack --ignore-scripts`.
+Use Node.js 24 and pnpm. Run `pnpm install --frozen-lockfile`, `pnpm run check`, and `pnpm test`. Build the installable archive with `npm pack --ignore-scripts`.
