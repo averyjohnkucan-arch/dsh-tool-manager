@@ -26,11 +26,11 @@
     "check": "node --check index.js && node --check client.js"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.1.0",
-    "@deepseek-ai/schemastery": "~3.19.0",
-    "@deepseek-ai/dsh-tools": "0.2.2-rc.4 || 0.2.2-rc.5",
+    "@deepseek-ai/cordis": "*",
+    "@deepseek-ai/schemastery": "*",
+    "@deepseek-ai/dsh-tools": "*",
     "zod": "~4.6.6",
-    "@deepseek-ai/dsh-skill": "0.2.2-rc.4 || 0.2.2-rc.5"
+    "@deepseek-ai/dsh-skill": "*"
   },
   "devDependencies": {
     "@deepseek-ai/dsh-skill": "0.2.2-rc.5",
@@ -59,6 +59,6 @@
     }
   },
   "engines": {
-    "dsh": "0.2.2-rc.4 || 0.2.2-rc.5"
+    "dsh": "*"
   }
 }
