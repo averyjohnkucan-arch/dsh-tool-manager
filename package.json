@@ -29,7 +29,7 @@
     "@deepseek-ai/cordis": "*",
     "@deepseek-ai/schemastery": "*",
     "@deepseek-ai/dsh-tools": "*",
-    "zod": "~4.6.6",
+    "zod": "*",
     "@deepseek-ai/dsh-skill": "*"
   },
   "devDependencies": {
